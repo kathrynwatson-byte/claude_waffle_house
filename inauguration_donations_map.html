@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trump 2025 Inauguration Donations</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Title bar ── */
+    #header {
+      background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 100%);
+      border-bottom: 1px solid #333;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+    }
+
+    #header h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.01em;
+    }
+
+    #header h1 span {
+      color: #f39c12;
+    }
+
+    #counter {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #a0c4ff;
+      background: rgba(79,134,198,0.15);
+      border: 1px solid rgba(79,134,198,0.3);
+      border-radius: 6px;
+      padding: 5px 14px;
+      white-space: nowrap;
+    }
+
+    /* ── Main layout ── */
+    #main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      background: #0f0f23;
+      border-right: 1px solid #2a2a4a;
+      padding: 16px 14px;
+      overflow-y: auto;
+      z-index: 500;
+    }
+
+    #sidebar h2 {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #888;
+      margin-bottom: 12px;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .filter-row:hover { opacity: 0.85; }
+
+    .filter-row input[type="checkbox"] {
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 3px;
+      border: 2px solid #555;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+      position: relative;
+    }
+
+    .filter-row input[type="checkbox"]:checked::after {
+      content: '';
+      position: absolute;
+      top: 1px; left: 3px;
+      width: 5px; height: 8px;
+      border: 2px solid #fff;
+      border-top: none;
+      border-left: none;
+      transform: rotate(45deg);
+    }
+
+    .filter-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+
+    .filter-label {
+      font-size: 0.8rem;
+      color: #ccc;
+      flex: 1;
+    }
+
+    .filter-count {
+      font-size: 0.7rem;
+      color: #666;
+    }
+
+    #select-btns {
+      display: flex;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    #select-btns button {
+      flex: 1;
+      font-size: 0.68rem;
+      padding: 5px 0;
+      border: 1px solid #333;
+      border-radius: 4px;
+      background: #1a1a3e;
+      color: #aaa;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    #select-btns button:hover {
+      background: #252550;
+      color: #fff;
+    }
+
+    #sidebar hr {
+      border: none;
+      border-top: 1px solid #2a2a4a;
+      margin: 16px 0 12px;
+    }
+
+    #sidebar-stats {
+      font-size: 0.72rem;
+      color: #777;
+      line-height: 1.7;
+    }
+
+    #sidebar-stats strong {
+      color: #aaa;
+    }
+
+    /* ── Map ── */
+    #map {
+      flex: 1;
+      z-index: 1;
+    }
+
+    /* ── Leaflet popup overrides ── */
+    .leaflet-popup-content-wrapper {
+      background: #1a1a3e;
+      border: 1px solid #3a3a6a;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      color: #e0e0e0;
+    }
+
+    .leaflet-popup-tip {
+      background: #1a1a3e;
+    }
+
+    .popup-body {
+      padding: 4px 2px;
+      min-width: 180px;
+    }
+
+    .popup-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+
+    .popup-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      margin-bottom: 3px;
+    }
+
+    .popup-row .key { color: #888; }
+    .popup-row .val { color: #d0e0ff; font-weight: 600; }
+
+    .popup-sector-chip {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #fff;
+      opacity: 0.9;
+    }
+
+    /* ── Tooltip ── */
+    .leaflet-tooltip {
+      background: rgba(10,10,30,0.92);
+      border: 1px solid #3a3a6a;
+      border-radius: 5px;
+      color: #e0e0e0;
+      font-size: 0.78rem;
+      padding: 5px 9px;
+      pointer-events: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    }
+
+    .leaflet-tooltip::before { border: none; }
+
+    .tt-name { font-weight: 700; color: #fff; }
+    .tt-amount { color: #f39c12; font-size: 0.72rem; }
+
+    /* ── Leaflet attribution ── */
+    .leaflet-control-attribution {
+      background: rgba(0,0,0,0.5) !important;
+      color: #666 !important;
+      font-size: 0.6rem !important;
+    }
+
+    .leaflet-control-attribution a { color: #888 !important; }
+
+    /* ── Zoom controls ── */
+    .leaflet-control-zoom a {
+      background: #1a1a3e !important;
+      color: #aaa !important;
+      border-color: #333 !important;
+    }
+
+    .leaflet-control-zoom a:hover {
+      background: #252560 !important;
+      color: #fff !important;
+    }
+  </style>
+</head>
+<body>
+
+<div id="header">
+  <h1>Trump 2025 Inauguration Donations &mdash; <span>$239M Total</span></h1>
+  <div id="counter">Showing $0 of $239M total</div>
+</div>
+
+<div id="main">
+  <div id="sidebar">
+    <h2>Filter by Sector</h2>
+    <div id="filter-list"></div>
+    <div id="select-btns">
+      <button id="btn-all">All</button>
+      <button id="btn-none">None</button>
+    </div>
+    <hr />
+    <div id="sidebar-stats"></div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────────
+const donors = [
+  {"name":"Meta Platforms","amount":1000000,"sector":"Tech","city":"Menlo Park, CA","lat":37.4530,"lng":-122.1817},
+  {"name":"Amazon","amount":2000000,"sector":"Tech","city":"Seattle, WA","lat":47.6062,"lng":-122.3321},
+  {"name":"Google (Alphabet)","amount":1000000,"sector":"Tech","city":"Mountain View, CA","lat":37.3861,"lng":-122.0839},
+  {"name":"Microsoft","amount":1000000,"sector":"Tech","city":"Redmond, WA","lat":47.6740,"lng":-122.1215},
+  {"name":"Adobe","amount":1000000,"sector":"Tech","city":"San Jose, CA","lat":37.3382,"lng":-121.8863},
+  {"name":"Uber","amount":1000000,"sector":"Tech","city":"San Francisco, CA","lat":37.7749,"lng":-122.4194},
+  {"name":"Ripple Labs","amount":4900000,"sector":"Crypto/Fintech","city":"San Francisco, CA","lat":37.7849,"lng":-122.4094},
+  {"name":"Robinhood Markets","amount":2000000,"sector":"Crypto/Fintech","city":"Menlo Park, CA","lat":37.4630,"lng":-122.1717},
+  {"name":"Coinbase","amount":1000000,"sector":"Crypto/Fintech","city":"San Francisco, CA","lat":37.7649,"lng":-122.4294},
+  {"name":"Circle","amount":1000000,"sector":"Crypto/Fintech","city":"Boston, MA","lat":42.3601,"lng":-71.0589},
+  {"name":"Solana Labs","amount":1000000,"sector":"Crypto/Fintech","city":"San Francisco, CA","lat":37.7549,"lng":-122.4394},
+  {"name":"Kraken","amount":1000000,"sector":"Crypto/Fintech","city":"San Francisco, CA","lat":37.7449,"lng":-122.4494},
+  {"name":"JPMorgan Chase","amount":1000000,"sector":"Finance","city":"New York, NY","lat":40.7580,"lng":-73.9855},
+  {"name":"Goldman Sachs","amount":1000000,"sector":"Finance","city":"New York, NY","lat":40.7614,"lng":-74.0023},
+  {"name":"BlackRock","amount":1000000,"sector":"Finance","city":"New York, NY","lat":40.7549,"lng":-73.9797},
+  {"name":"Blackstone","amount":1000000,"sector":"Finance","city":"New York, NY","lat":40.7614,"lng":-73.9714},
+  {"name":"Capital One","amount":1000000,"sector":"Finance","city":"McLean, VA","lat":38.9339,"lng":-77.1773},
+  {"name":"Bank of America","amount":500000,"sector":"Finance","city":"Charlotte, NC","lat":35.2271,"lng":-80.8431},
+  {"name":"Chevron","amount":2000000,"sector":"Energy","city":"San Ramon, CA","lat":37.7799,"lng":-121.9780},
+  {"name":"ExxonMobil","amount":1000000,"sector":"Energy","city":"Spring, TX","lat":30.0799,"lng":-95.4172},
+  {"name":"ConocoPhillips","amount":1000000,"sector":"Energy","city":"Houston, TX","lat":29.7804,"lng":-95.3698},
+  {"name":"Occidental Petroleum","amount":1000000,"sector":"Energy","city":"Houston, TX","lat":29.7604,"lng":-95.3898},
+  {"name":"Shell","amount":500000,"sector":"Energy","city":"Houston, TX","lat":29.7404,"lng":-95.3798},
+  {"name":"BP America","amount":500000,"sector":"Energy","city":"Houston, TX","lat":29.7204,"lng":-95.3598},
+  {"name":"Pfizer","amount":1000000,"sector":"Pharma","city":"New York, NY","lat":40.7489,"lng":-73.9680},
+  {"name":"Johnson & Johnson","amount":1000000,"sector":"Pharma","city":"New Brunswick, NJ","lat":40.4862,"lng":-74.4518},
+  {"name":"Merck","amount":1000000,"sector":"Pharma","city":"Rahway, NJ","lat":40.6082,"lng":-74.2776},
+  {"name":"Gilead Sciences","amount":1000000,"sector":"Pharma","city":"Foster City, CA","lat":37.5585,"lng":-122.2711},
+  {"name":"Bayer","amount":1000000,"sector":"Pharma","city":"Whippany, NJ","lat":40.8204,"lng":-74.4173},
+  {"name":"Eli Lilly","amount":500000,"sector":"Pharma","city":"Indianapolis, IN","lat":39.7684,"lng":-86.1581},
+  {"name":"Amgen","amount":500000,"sector":"Pharma","city":"Thousand Oaks, CA","lat":34.1706,"lng":-118.8376},
+  {"name":"PhRMA","amount":1000000,"sector":"Pharma","city":"Washington, DC","lat":38.9072,"lng":-77.0369},
+  {"name":"Pilgrim's Pride (JBS)","amount":5000000,"sector":"Retail/Food","city":"Greeley, CO","lat":40.4233,"lng":-104.7091},
+  {"name":"Target","amount":1000000,"sector":"Retail/Food","city":"Minneapolis, MN","lat":44.9778,"lng":-93.2650},
+  {"name":"Anheuser-Busch","amount":1000000,"sector":"Retail/Food","city":"St. Louis, MO","lat":38.6270,"lng":-90.1994},
+  {"name":"Walmart","amount":150000,"sector":"Retail/Food","city":"Bentonville, AR","lat":36.3729,"lng":-94.2088},
+  {"name":"Coca-Cola","amount":250000,"sector":"Retail/Food","city":"Atlanta, GA","lat":33.7490,"lng":-84.3880},
+  {"name":"Delta Air Lines","amount":1000000,"sector":"Transport/Auto","city":"Atlanta, GA","lat":33.6407,"lng":-84.4277},
+  {"name":"United Airlines","amount":1000000,"sector":"Transport/Auto","city":"Chicago, IL","lat":41.8781,"lng":-87.6298},
+  {"name":"Ford Motor Company","amount":1000000,"sector":"Transport/Auto","city":"Dearborn, MI","lat":42.3223,"lng":-83.1763},
+  {"name":"General Motors","amount":1000000,"sector":"Transport/Auto","city":"Detroit, MI","lat":42.3314,"lng":-83.0458},
+  {"name":"Hyundai","amount":1000000,"sector":"Transport/Auto","city":"Fountain Valley, CA","lat":33.7092,"lng":-117.9536},
+  {"name":"Stellantis","amount":1000000,"sector":"Transport/Auto","city":"Auburn Hills, MI","lat":42.6581,"lng":-83.2341},
+  {"name":"AT&T","amount":1000000,"sector":"Telecom/Media","city":"Dallas, TX","lat":32.7767,"lng":-96.7970},
+  {"name":"Comcast","amount":1000000,"sector":"Telecom/Media","city":"Philadelphia, PA","lat":39.9526,"lng":-75.1652},
+  {"name":"Verizon","amount":1000000,"sector":"Telecom/Media","city":"New York, NY","lat":40.7282,"lng":-74.0776},
+  {"name":"Warren Stephens","amount":4000000,"sector":"Individual","city":"Little Rock, AR","lat":34.7465,"lng":-92.2896},
+  {"name":"Jared Isaacman","amount":2000000,"sector":"Individual","city":"Hanover, PA","lat":39.8015,"lng":-76.9830},
+  {"name":"Charles & Helen Schwab","amount":1100000,"sector":"Individual","city":"Westlake, TX","lat":32.9754,"lng":-97.2108},
+  {"name":"Miriam Adelson","amount":1000000,"sector":"Individual","city":"Las Vegas, NV","lat":36.1699,"lng":-115.1398},
+  {"name":"Ken Griffin (Citadel)","amount":1000000,"sector":"Individual","city":"Miami, FL","lat":25.7617,"lng":-80.1918},
+  {"name":"Paul Singer (Elliott Mgmt)","amount":1000000,"sector":"Individual","city":"New York, NY","lat":40.7128,"lng":-74.0260},
+  {"name":"Tim Cook (personal)","amount":1000000,"sector":"Individual","city":"Cupertino, CA","lat":37.3230,"lng":-122.0322},
+  {"name":"Sam Altman (personal)","amount":1000000,"sector":"Individual","city":"San Francisco, CA","lat":37.7949,"lng":-122.3994},
+  {"name":"Dara Khosrowshahi (personal)","amount":1000000,"sector":"Individual","city":"San Francisco, CA","lat":37.7849,"lng":-122.4194},
+  {"name":"Ricketts Family","amount":1600000,"sector":"Individual","city":"Chicago, IL","lat":41.9481,"lng":-87.6548}
+];
+
+const SECTOR_COLORS = {
+  "Tech":          "#4F86C6",
+  "Crypto/Fintech":"#9B59B6",
+  "Finance":       "#27AE60",
+  "Energy":        "#E67E22",
+  "Pharma":        "#E74C3C",
+  "Retail/Food":   "#F39C12",
+  "Transport/Auto":"#1ABC9C",
+  "Telecom/Media": "#95A5A6",
+  "Individual":    "#C0392B"
+};
+
+const TOTAL = 239000000;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function fmt(n) {
+  if (n >= 1e6) return '$' + (n / 1e6).toFixed(n % 1e6 === 0 ? 0 : 1) + 'M';
+  if (n >= 1e3) return '$' + (n / 1e3).toFixed(0) + 'K';
+  return '$' + n.toLocaleString();
+}
+
+function fmtFull(n) {
+  return '$' + n.toLocaleString();
+}
+
+// sqrt scaling: radius in pixels
+const BASE_R = 6;
+const SCALE  = 28;
+function radius(amount) {
+  return BASE_R + SCALE * Math.sqrt(amount / 5000000);
+}
+
+// ── Map init ──────────────────────────────────────────────────────────────────
+const map = L.map('map', {
+  center: [38.5, -96],
+  zoom: 4,
+  minZoom: 3,
+  maxZoom: 10,
+  zoomControl: true
+});
+
+L.tileLayer(
+  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }
+).addTo(map);
+
+// ── Build markers ─────────────────────────────────────────────────────────────
+const markers = [];
+
+donors.forEach(d => {
+  const color  = SECTOR_COLORS[d.sector] || '#aaa';
+  const r      = radius(d.amount);
+
+  const circle = L.circleMarker([d.lat, d.lng], {
+    radius:      r,
+    fillColor:   color,
+    fillOpacity: 0.55,
+    color:       '#fff',
+    weight:      1.5,
+    opacity:     0.7
+  });
+
+  // Tooltip
+  circle.bindTooltip(
+    `<div class="tt-name">${d.name}</div><div class="tt-amount">${fmtFull(d.amount)}</div>`,
+    { sticky: true, offset: [10, 0] }
+  );
+
+  // Popup
+  circle.bindPopup(`
+    <div class="popup-body">
+      <div class="popup-name">${d.name}</div>
+      <div class="popup-row">
+        <span class="key">Amount</span>
+        <span class="val">${fmtFull(d.amount)}</span>
+      </div>
+      <div class="popup-row">
+        <span class="key">HQ</span>
+        <span class="val">${d.city}</span>
+      </div>
+      <div>
+        <span class="popup-sector-chip" style="background:${color}">${d.sector}</span>
+      </div>
+    </div>
+  `, { maxWidth: 240 });
+
+  // Hover interaction
+  circle.on('mouseover', function() {
+    this.setStyle({ fillOpacity: 0.82, weight: 2.5, opacity: 1 });
+    this.bringToFront();
+  });
+  circle.on('mouseout', function() {
+    this.setStyle({ fillOpacity: 0.55, weight: 1.5, opacity: 0.7 });
+  });
+
+  markers.push({ circle, sector: d.sector, amount: d.amount });
+});
+
+// ── Sector filter state ───────────────────────────────────────────────────────
+const sectors = Object.keys(SECTOR_COLORS);
+const activeSet = new Set(sectors);
+
+// Compute per-sector totals for sidebar stats
+const sectorTotals = {};
+const sectorCounts = {};
+donors.forEach(d => {
+  sectorTotals[d.sector] = (sectorTotals[d.sector] || 0) + d.amount;
+  sectorCounts[d.sector] = (sectorCounts[d.sector] || 0) + 1;
+});
+
+// ── Build filter sidebar ──────────────────────────────────────────────────────
+const filterList = document.getElementById('filter-list');
+
+sectors.forEach(sector => {
+  const color = SECTOR_COLORS[sector];
+  const row   = document.createElement('label');
+  row.className = 'filter-row';
+
+  const cb = document.createElement('input');
+  cb.type    = 'checkbox';
+  cb.checked = true;
+  cb.style.borderColor = color;
+  cb.style.background  = color;
+
+  cb.addEventListener('change', () => {
+    if (cb.checked) activeSet.add(sector);
+    else            activeSet.delete(sector);
+    applyFilters();
+  });
+
+  const swatch = document.createElement('span');
+  swatch.className = 'filter-swatch';
+  swatch.style.background = color;
+
+  const lbl = document.createElement('span');
+  lbl.className = 'filter-label';
+  lbl.textContent = sector;
+
+  const cnt = document.createElement('span');
+  cnt.className = 'filter-count';
+  cnt.textContent = sectorCounts[sector] || 0;
+
+  row.appendChild(cb);
+  row.appendChild(swatch);
+  row.appendChild(lbl);
+  row.appendChild(cnt);
+  filterList.appendChild(row);
+
+  // store cb reference
+  cb.dataset.sector = sector;
+});
+
+// All / None buttons
+document.getElementById('btn-all').addEventListener('click', () => {
+  filterList.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.checked = true;
+    activeSet.add(cb.dataset.sector);
+  });
+  applyFilters();
+});
+
+document.getElementById('btn-none').addEventListener('click', () => {
+  filterList.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.checked = false;
+    activeSet.delete(cb.dataset.sector);
+  });
+  applyFilters();
+});
+
+// ── Apply filters ─────────────────────────────────────────────────────────────
+function applyFilters() {
+  let showing = 0;
+  let count   = 0;
+
+  markers.forEach(({ circle, sector, amount }) => {
+    if (activeSet.has(sector)) {
+      if (!map.hasLayer(circle)) {
+        circle.addTo(map);
+      }
+      showing += amount;
+      count++;
+    } else {
+      if (map.hasLayer(circle)) {
+        map.removeLayer(circle);
+      }
+    }
+  });
+
+  updateCounter(showing, count);
+  updateStats();
+}
+
+function updateCounter(showing, count) {
+  const pct = ((showing / TOTAL) * 100).toFixed(1);
+  document.getElementById('counter').textContent =
+    `Showing ${fmt(showing)} of $239M total (${count} donors)`;
+}
+
+function updateStats() {
+  let html = '';
+  sectors.forEach(s => {
+    if (activeSet.has(s)) {
+      html += `<div><strong>${s}:</strong> ${fmt(sectorTotals[s] || 0)} (${sectorCounts[s] || 0})</div>`;
+    }
+  });
+  document.getElementById('sidebar-stats').innerHTML = html || '<div style="color:#555">No sectors selected</div>';
+}
+
+// ── Initial render ────────────────────────────────────────────────────────────
+markers.forEach(({ circle }) => circle.addTo(map));
+applyFilters();
+</script>
+</body>
+</html>
